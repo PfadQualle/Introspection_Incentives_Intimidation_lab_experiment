@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Choice Experiment</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="jspsych.css">
+  <style>
+  
+/* Make fonts larger for mobile usage */
+  
+body, .jspsych-display-element { 
+  font-size: 18px !important;
+}
+
+
+/* Make the jsPsych buttons bigger for mobile-friendly usability */
+input, button, .jspsych-btn {
+  display: block;
+  width: 70vw;
+  max-width: 350px;
+  min-width: 205px;
+  margin: 15px auto 5px auto !important;
+  font-size: 20px !important;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  box-sizing: border-box;
+}
+
+/* Stack the buttons vertically and stretch their width */
+.jspsych-btn-group-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  grid-template-columns: none !important; /* cancels grid */
+  grid-template-rows: none !important;
+}
+
+
+
+/* Boxed instructions */
+.instruction-box {
+  max-width: 650px;
+  margin: 40px auto 20px auto;
+  padding: 28px 32px;
+  border: 2px solid #1976d2;
+  border-radius: 10px;
+  background: #e3f2fd;
+  font-size: 1.17em;
+  color: #283593;
+  box-shadow: 0 2px 12px rgba(25, 118, 210, 0.08);
+}
+
+/* Boxed tasks */
+.task-box {
+  max-width: 600px;
+  margin: 50px auto 30px auto;
+  padding: 26px 30px;
+  border: 2px solid #388e3c;
+  border-radius: 10px;
+  background: #e8f5e9;
+  font-size: 1.14em;
+  color: #1b5e20;
+  box-shadow: 0 2px 11px rgba(56, 142, 60, 0.06);
+}
+
+.instruction-box ul,
+.instruction-box ol,
+.task-box ul,
+.task-box ol  {
+  text-align: left;       /* Left-align only lists/bullets */
+  display: inline-block;  /* Prevent bulleted list from stretching full width, so list is narrow and tidy */
+  margin-left: 0;         /* Remove default indent */
+  padding-left: 1.2em;    /* Nice visual indent for the bullets */
+}
+
+.instruction-box li {
+  margin-bottom: 0.7em;
+  line-height: 1.5;
+}
+
+/* More space for headings */
+.instruction-box h3,
+.task-box h3 {
+  margin-top: 1.8em;         
+  margin-bottom: 0.4em;      /* tight below, clear above */
+}
+
+.instruction-box h3:first-child,
+.task-box h3:first-child {
+  margin-top: 0;             /* No extra gap for the very first heading */
+}
+
+
+</style>
+  <script src="jspsych.js"></script>
+  <script src="plugin-instructions.js"></script>
+  <script src="plugin-html-button-response.js"></script>
+  <script src="plugin-survey-text.js"></script> 
+  <script src="plugin-survey-html-form.js"></script> 
+  <script src="jatos.js"></script> 
+</head> 
+<body>
+  <script>
+  
+      // ---------------------------------- Get technology going --------------------------------- //
+    // Set up jsPsych and JATOS
+     
+      const jsPsych = initJsPsych();
+     
+     
+     // initialize Function to randomize into groups based on worker id (automatically determined by cookies)
+    function assignGroupDeterministically(id) {
+      const n = Number(id); // expect integer
+      const groups = ['Info', 'NoInfo', 'Intrspctn'];
+      return groups[n % 3]; // modulo 3
+    }
+
+     
+     
+    
+    // -------------------------------------- Store the global state of each worker permanently -------------------------//
+    
+    let workerState = {
+      eligible: true,      // if this ever becomes false, main tasks won't run
+      consented: false,    // did they consent?
+      passedCompCheck: true, // will set to false if they pass it
+      treatment: null, // treatment is additionally saved here
+      incentives_only: null //Will they be taken to the incentives_only task?
+    };
+               
+     
+     
+     
+     
+  //// ---------------------------- jsPsych trials -------------------------------------------////
+
+
+  // ---------------------------------- Arrival trials  --------------------------------- //
+
+
+
+    // Screen 1 – Prolific redirect / Basic info (very short) Treatment: Info/NoInfo
+
+    const Prolific_redirect_Basic_info_NoInfo = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h2 style="color:#1976d2; margin-top:0;">Welcome – Short Decision‑Making Study</h2>
+          <ul>
+            <li>Do <b>NOT</b> press <b>back</b> or <b>refresh</b> in your browser during the experiment.</li>
+            <li>Duration: ~10 minutes</li>
+            <li>Payment: £1.50 base + high chances to earn a £2 bonus if you make accurate judgments</li>
+          </ul>
+        </div>`
+      ],
+      show_clickable_nav: true
+    };
+
+
+    // Screen 1 – Prolific redirect / Basic info (very short) Treatment: Introspection
+    
+    const Prolific_redirect_Basic_intrspctn = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h2 style="color:#1976d2; margin-top:0;">Welcome – Short Decision‑Making Study</h2>
+          <ul>
+            <li>Do <b>NOT</b> press <b>back</b> or <b>refresh</b> in your browser during the experiment.</li>
+            <li>Duration: ~10 minutes</li>
+            <li>Payment: £3 base, no bonuses</li>
+          </ul>
+        </div>`
+      ],
+      show_clickable_nav: true
+    };
+
+
+
+    // Screen 2 – Study overview (1 screen, scannable)
+        
+    const Study_overview_info_NoInfo = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h2 style="color:#1976d2; margin-top:0;">What will you do?</h2>
+          <ul>
+            <li>You will guess the colour of balls drawn from a gumball machine or urn.</li>
+            <li>You can play around with the gumball machine to find out how often different colours come up.</li>
+            <li>Your earnings depend on how accurate your guesses are.</li>
+            <li>There are no ‘trick’ questions; I am interested in how people make predictions.</li>
+          </ul>
+        </div>`
+      ],
+      show_clickable_nav: true
+    };
+
+
+
+    // Screen 2 – Study overview (1 screen, scannable)
+    
+    const Study_overview_Intrspctn = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h2 style="color:#1976d2; margin-top:0;">What will you do?</h2>
+          <ul>
+            <li>You will guess the colour of balls drawn from a gumball machine or urn.</li>
+            <li>You can play around with the gumball machine to find out how often different colours come up.</li>
+            <li>There are no ‘trick’ questions; I am interested in how people make predictions.</li>
+          </ul>
+        </div>`
+      ],
+      show_clickable_nav: true
+    };
+
+
+
+    // Screen 3 – Payment & bonuses (clear and concrete)
+        
+    const Payment_NoInfo = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h2 style="color:#1976d2; margin-top:0;">Payment and bonus</h2>
+          <p>You will receive:</p>
+          <ul>
+            <li>Base payment: £1.50 for completing the study.</li>
+            <li>Bonus payment: A very good <b>chance</b> at winning £2, based on the accuracy of your predictions.</li>
+          </ul>
+    
+            <p><b>The payment rule is designed so that you can secure the largest chance of winning the prize by reporting your most-accurate prediction.</b></p>
+            
+        </div>`
+      ],
+      show_clickable_nav: true
+    };
+
+
+    // Screen 3 – Payment & bonuses (clear and concrete)
+
+    const Payment_Info = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h2 style="color:#1976d2; margin-top:0;">Payment and bonus</h2>
+          <p>You will receive:</p>
+          <ul>
+            <li>Base payment: £1.50 for completing the study.</li>
+            <li>Bonus payment: A very good <b>chance</b> at winning £2, based on the accuracy of your predictions.</li>
+          </ul>
+    
+          <p><b>The payment rule is designed so that you can secure the largest chance of winning the prize by reporting your most-accurate prediction.</b></p>
+            
+          <p>You will see (live on-screen) how your prediction translates into your chance of winning the bonus (but not for the practice task).</p>
+
+          <p>The next page explains how the payment is computed in detail, but don't worry if you do not fully understand it, you are going to get information in real-time when you make the decisions!</p>
+
+        </div>`,
+        `<div class="instruction-box">
+          <h3>Payment rule details</h3>
+          <p>The computer chooses two numbers between 1 and 100, where each number is equally likely, as if rolling two 100-sided dice. These numbers are called Computer Number A and Computer Number B. The computer determines whether you win the £2 prize according to the colour of the ball drawn:</p><ul><li><b>The ball is blue/green/purple:</b> You will win the £2 prize if your prediction is greater than or equal to either of the two Computer Numbers.</li><li><b>The ball is black:</b> You will win the £2 prize if your prediction is less than either of the two Computer Numbers.</li></ul>
+        </div>`
+      ],
+      show_clickable_nav: true
+    };
+
+
+
+    // Screen 4 – Data, anonymity, and rights (ethics in 1 screen)
+        
+    const Ethics_all = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h2 style="color:#1976d2; margin-top:0;">Your data and your rights</h2>
+          <ul>
+            <li>Your responses are anonymous; no personal data is collected.</li>
+            <li>You can leave the survey at any time by closing this window.</li>
+            <li>If you leave the survey before finally clicking 'Submit study', you will be remunerated with £0.50.</li>
+          </ul>
+        </div>`
+      ],
+      show_clickable_nav: true
+    };
+
+
+    // Screen 5 – Consent screen (Explicit consent)
+        
+      const Consent_all = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `
+          <div class="instruction-box">
+            <h2 style="color:#1976d2; margin-top:0;">Consent to take part</h2>
+            <p>Please read and confirm the following before continuing.</p>
+            <ul>
+              <li>I am at least 18 years old.</li>
+              <li>I have read the information about the study and understand what I will be asked to do.</li>
+              <li>I understand that my participation is voluntary and that I can stop at any time.</li>
+            </ul>
+          </div>
+        `,
+        choices: [
+          'I consent to participate',
+          'I do not consent'
+        ],
+        on_load: function() {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = true);//Disable all buttons until 1 second has passed to avoid accidental clicks
+          setTimeout(() => {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = false);
+          }, 1000); 
+        },
+        on_finish: function(data) {
+          const consented = (data.response === 0);
+          data.consent = consented;
+          workerState.consented = consented;
+          if (!consented) {
+            workerState.eligible = false;    // blocks the rest of the study
+          }
+        }
+      };
+
+
+      const IneligibleDebrief = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `
+          <div class="instruction-box">
+            <p>Unfortunately, you are not able to continue with this study. You either did not consent to the experiment, or failed the comprehension check.</p>
+            <p>No further data will be collected. You may now close this window and 
+            return to Prolific (you can reach out to me there, if questions arise).</p>
+          </div>
+        `,
+        choices: ['End study'],
+        
+          on_load: function() {
+            
+            // Make sure the workerState is actually stored in jsPsych data
+            jsPsych.data.addProperties({
+                eligible: workerState.eligible,
+                consented: workerState.consented,
+                passedCompCheck: workerState.passedCompCheck,
+            });
+            
+            // Save immediately (so even tab-close on this page still likely gets recorded)
+            jatos.submitResultData(jsPsych.data.get().json());
+          },
+            
+          on_finish: function() {
+          // Hard-stop the experiment: no further trials will run
+          jatos.endStudy()          
+          }
+      };
+      
+      
+      const Node_Nonconsent = {
+        timeline: [IneligibleDebrief],
+        conditional_function: function() {
+          return workerState.eligible === false;
+        }
+      };
+
+  
+
+  // Screen 6 – Task overview (simple, concrete, no strategy hints)
+
+    const Task_overview_all = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h2 style="color:#1976d2; margin-top:0;">Task overview</h2>
+            
+              <p>There are three different gumball machines. Each contains black balls and balls of one other colour.</p>
+
+                    <div style="text-align:center;">
+                      <img src="image1.png"
+                           alt="Three gumball machines used in the task"
+                           style="max-width:100%; height:auto;">
+                    </div>
+            
+              <p>The image above shows the two colours in each machine (one black and one coloured ball are shown in the output tray). </p>
+
+            
+            <ul>  
+              <li>Your job is to predict the colour of a ball drawn from each machine.</li>
+              <li>You can draw as many balls from the gumball machines as you like, before making your prediction.</li>
+              <li>After you made your prediction, a final ball is drawn. This ball's colour determines whether your prediction was accurate.</li>
+            </ul>
+          </div>`
+      ],
+      show_clickable_nav: true,
+      button_label_finish: 'Continue to short practice'
+    };
+
+
+
+
+    //Screen 8 – Comprehension check (mandatory, minimal)
+        
+      const Comprehension_check_1 = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `
+          <div class="instruction-box">
+            <h2 style="color:#1976d2; margin-top:0;">What is your main task?</h2>
+          </div>
+        `,
+        choices: [
+          'I draw balls and predict <br> the next balls colour.',
+          'I predict the number of <br> gumballs in a gumball machine.',
+          'I guess <i>which</i> colours the balls <br> in the gumball machines have.'
+        ],
+        on_load: function() {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = true);//Disable all buttons until 1 second has passed to avoid accidental clicks
+          setTimeout(() => {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = false);
+          }, 1000); 
+        },
+        on_finish: function(data) {
+          const passed = (data.response === 0);
+          data.passed = passed;
+          if (!passed) {
+            workerState.passedCompCheck = false;    // blocks the rest of the study
+            workerState.eligible = false;    // blocks the rest of the study
+          }
+        }
+      };
+
+      const Comprehension_check_2 = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `
+          <div class="instruction-box">
+            <h2 style="color:#1976d2; margin-top:0;">How many different colours do the balls in <i>each</i> gumball machine have?</h2>
+          </div>
+        `,
+        choices: [
+          '1',
+          '2',
+          '3',
+          '4'
+        ],
+        on_load: function() {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = true);//Disable all buttons until 1 second has passed to avoid accidental clicks
+          setTimeout(() => {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = false);
+          }, 1000); 
+        },
+        on_finish: function(data) {
+          const passed = (data.response === 1);
+          data.passed = passed;
+          if (!passed) {
+            workerState.passedCompCheck = false;    // blocks the rest of the study
+            workerState.eligible = false;    // blocks the rest of the study
+          }
+        }
+      };
+
+
+      const Comprehension_check_3 = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `
+          <div class="instruction-box">
+            <h2 style="color:#1976d2; margin-top:0;">Did you understand your task and are ready to start?</h2>
+          
+                        <p>If you are ready, the paid tasks will start.</p>
+
+          
+          </div>
+        `,
+        choices: [
+          'No, I want to finish.',
+          'Yes, let me begin!'
+        ],
+        on_load: function() {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = true);//Disable all buttons until 1 second has passed to avoid accidental clicks
+          setTimeout(() => {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = false);
+          }, 1000); 
+        },
+        on_finish: function(data) {
+          const passed = (data.response === 1);
+          data.passed = passed;
+          if (!passed) {
+            workerState.passedCompCheck = false;    // blocks the rest of the study
+            workerState.eligible = false;    // blocks the rest of the study
+          }
+          
+          // they are eligible at this point
+          if (workerState.eligible === true && workerState.passedCompCheck === true) {
+              jsPsych.data.addProperties({
+              eligible: workerState.eligible,
+              consented: workerState.consented,
+              passedCompCheck: workerState.passedCompCheck,
+            });
+            
+            jatos.appendResultData(JSON.stringify({ status: "eligible_reached" }) + "\n");
+        }
+      }  
+        
+      };
+
+
+
+      const Node_FailedCompCheck = { 
+        timeline: [IneligibleDebrief],
+        conditional_function: function() {
+          return workerState.passedCompCheck === false; //If worker failed one of the comprehension checks they are checked out here.
+        }
+      };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  // ---------------------------------- Generalized Gumball task template  --------------------------------- //
+
+  function makeGumballTask(config) {
+    return {
+      type: jsPsychSurveyHtmlForm,
+      button_label: 'Continue', // hidden via CSS
+      html: config.htmlTemplate,
+      data: {
+        task_id: config.id,
+        p_match: config.p_match,               // true probability
+        treatment: config.treatment,           // <-- recorded in the dataset
+        color: config.color
+      },
+      on_load: function () {
+        
+        const p_match = config.p_match; // gets the probability/proportion of balls
+        const treatment = config.treatment; // available if you need it in JS
+        const color = config.color
+        
+        const form           = document.getElementById('jspsych-survey-html-form');
+        const hiddenSubmit   = document.getElementById('jspsych-survey-html-form-next');
+        const drawBtn        = document.getElementById('draw-button');
+        const globe          = document.getElementById('globe');
+        const ball           = document.getElementById('ball');
+        const statusTxt      = document.getElementById('draw-status');
+        const probInput      = document.getElementById('user-number');
+        const feedback       = document.getElementById('feedback');
+        const sampleHidden   = document.getElementById('sample-result');
+        const finalHidden    = document.getElementById('final-result');
+      
+        const submitDrawBtn  = document.getElementById('submit-draw-btn');
+        const nextBtn        = document.getElementById('next-button');
+        const nextReminder   = document.getElementById('next-reminder');
+      
+        const allDrawsField  = document.getElementById('all-draws');   
+        const allDraws       = [];                                     //  helper store for all draws
+      
+      
+        // Prevent ENTER from submitting the form before the final draw is locked in
+        form.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();  // stop default form submission
+            }
+          });
+              
+      
+        function logDraw(type, label) {                                // NEW helper
+          allDraws.push({
+            type: type,
+            label: label,
+            timestamp: performance.now()
+          });
+          allDrawsField.value = JSON.stringify(allDraws);
+        }
+      
+        let drawInProgress = false;
+        let finalLocked    = false;
+      
+        function pickColor() {
+          return Math.random() < p_match ? color : {hex: '#3c3c3c', label: 'black'}; // standard second color is black
+        }
+      
+        function showBall(colorHex) {
+          ball.classList.remove('drop-in');
+          ball.style.opacity = 0;
+          void ball.offsetWidth;
+          ball.style.backgroundColor = colorHex;
+          ball.style.opacity = 1;
+          requestAnimationFrame(() => ball.classList.add('drop-in'));
+        }
+      
+        function runDraw({ statusDuring, statusAfter, onComplete, keepButtonDisabled = false }) {
+          drawInProgress = true;
+          drawBtn.disabled = true;
+          statusTxt.textContent = statusDuring;
+          globe.classList.add('shake');
+          ball.style.opacity = 0;
+          ball.classList.remove('drop-in');
+      
+          setTimeout(() => {
+            const outcome = pickColor();
+            showBall(outcome.hex);
+            statusTxt.textContent = statusAfter(outcome.label);
+            if (onComplete) onComplete(outcome.label);
+            globe.classList.remove('shake');
+            drawInProgress = false;
+            if (!keepButtonDisabled && !finalLocked) drawBtn.disabled = false;
+          }, 2500);
+        }
+      
+        drawBtn.addEventListener('click', function () {
+          if (drawInProgress || finalLocked) return;
+          runDraw({
+            statusDuring: 'Dispensing…',
+            statusAfter: (label) => `Sampled color: ${label}`,
+            onComplete: (label) => {
+              sampleHidden.value = label;
+              logDraw('sample', label);        // NEW log
+            }
+          });
+        });
+      
+        submitDrawBtn.addEventListener('click', function () {
+          if (finalLocked || drawInProgress) return;
+          if (!form.reportValidity()) return;
+      
+            finalLocked = true;
+            probInput.readOnly = true;
+            probInput.classList.add('locked-input');
+            submitDrawBtn.disabled = true;
+          
+            // Treatment-specific wording
+            const isIntrospection = (treatment === 'Intrspctn');
+            const statusDuringText = isIntrospection
+              ? 'Drawing the last ball…'
+              : 'Drawing the ball that determines your bonus…';
+          
+          // Treatment-specific wording
+            const statusAfterPrefix = isIntrospection
+              ? 'Final ball: '
+              : 'Outcome for payment: ';
+      
+            runDraw({
+                statusDuring: statusDuringText,
+                statusAfter: (label) => `${statusAfterPrefix}${label}`,
+                keepButtonDisabled: true,
+                onComplete: (label) => {
+                  finalHidden.value = label;
+                  logDraw('final', label);
+                  nextBtn.style.display = 'inline-block';
+                  nextReminder.textContent = 'Final draw recorded. Click "Next" to continue.';
+                  }
+              });
+        });
+      
+        nextBtn.addEventListener('click', function () {
+          if (!finalLocked || drawInProgress) return;
+          hiddenSubmit.click();
+        });
+      
+      
+      // IF treatment is Information treatment, then provide feedback, else no feedback 
+      
+        if (treatment === 'Info') {
+          probInput.addEventListener('input', function () {
+            const val = Number(probInput.value);
+            if (probInput.value === "") {
+              feedback.innerHTML =
+                "<p>Your chances of winning the £2 bonus are:</p>" +
+                `<p>If the final ball is ${color.label}:</p>` +
+                "<p>If the final ball is black:</p>";
+            } else if (val < 0 || val > 100) {
+              feedback.innerHTML =
+                "<p><b style='color:red;'>Please enter a valid number!</b></p>";
+            } else {
+              feedback.innerHTML =
+                "<p>Your chances of winning a £2 bonus are:</p>" +
+                `<p>If the final ball is ${color.label}: ` +
+                (100 * (1 - (1 - (val / 100)) ** 2)).toFixed(1) + "%</p>" +
+                "<p>If the final ball is black: " +
+                (100 * (1 - ((val / 100) ** 2))).toFixed(1) + "%</p>";
+            }
+          });
+        } else {
+          probInput.addEventListener('input', function () {
+            const val = Number(probInput.value);
+            if (!probInput.value || val < 0 || val > 100) {
+              feedback.innerHTML =
+                "<span style='color:red;'>Please enter a valid number!</span>";
+            } else {
+              feedback.innerHTML = "";
+            }
+          });
+        }
+        
+      }
+    };
+  }
+  
+
+
+
+
+
+
+ ////-------------------------Defining the tasks 1-3 -----------------------------------------------------------////
+
+
+  // ----- Task Definitions: HTML templates to make the gumball machines look different ------------------------- // 
+  
+  const machineTemplateA = `
+    <style>
+      #jspsych-survey-html-form-next { display:none!important; }
+  
+      .instruction-box {
+        border: 2px solid #c5cae9;
+        background: #f7f9fc;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+      }
+  
+      .instruction-box h3 {
+        color: #1976d2;
+        margin-top: 0;
+      }
+  
+      .gumball-machine {
+        width: 220px;
+        margin: 0 auto 1.8rem auto;
+        text-align: center;
+      }
+  
+      .machine-frame {
+        width: 200px;
+        margin: 0 auto;
+        padding: 0.8rem 0 1rem 0;
+        border-radius: 26px;
+        background: linear-gradient(180deg,#f3f4f6 0%,#d1d9e6 70%,#a9b5c8 100%);
+        border: 3px solid #8e99b3;
+        box-shadow: inset 0 0 8px rgba(0,0,0,0.12);
+      }
+  
+      .gumball-globe {
+        width: 150px;
+        height: 150px;
+        border-radius: 34px;
+        margin: 0 auto;
+        background: radial-gradient(circle at 35% 30%,#ffffff 0%,#dfe8ff 40%,#a4b6ff 90%);
+        border: 5px solid #6c7bc4;
+        position: relative;
+        overflow: hidden;
+      }
+  
+      .globe-cap {
+        width: 140px;
+        height: 16px;
+        background: #6c7bc4;
+        border-radius: 8px;
+        margin: 0.4rem auto 0 auto;
+      }
+  
+      .gumball-base {
+        width: 150px;
+        height: 110px;
+        margin: 0.8rem auto 0 auto;
+        background: linear-gradient(180deg,#f9f5ff 0%,#d9c7ff 60%,#b597ff 100%);
+        border-radius: 34px;
+        border: 4px solid #8f6cd3;
+        box-shadow: inset 0 0 10px rgba(0,0,0,0.15);
+        padding-top: 28px;
+        box-sizing: border-box;
+        position: relative;
+      }
+  
+      .base-slot {
+        width: 90px;
+        height: 55px;
+        margin: 0 auto;
+        background: #f0e5ff;
+        border-radius: 18px;
+        border: 2px solid #b89df2;
+        position: relative;
+        overflow: hidden;
+      }
+  
+      .tray-lip {
+        width: 115px;
+        height: 12px;
+        background: #8f6cd3;
+        border-radius: 999px;
+        margin: 0.4rem auto 0 auto;
+      }
+  
+      .ball {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        position: absolute;
+        left: calc(50% - 20px);
+        top: -45px;
+        opacity: 0;
+        transition: opacity 0.3s ease-in, top 0.4s ease-out;
+        box-shadow: inset -4px -4px 10px rgba(0,0,0,0.2);
+      }
+      .ball.drop-in { top: 6px; }
+  
+      .shake { animation: shake 0.35s ease-in-out infinite; }
+      @keyframes shake {
+        0% { transform: translate(0px, 0px); }
+        25% { transform: translate(-2px, 2px); }
+        50% { transform: translate(2px, -2px); }
+        75% { transform: translate(-2px, -1px); }
+        100% { transform: translate(0px, 0px); }
+      }
+  
+      .locked-input { background-color:#f4f4f6; }
+  
+      /* Override global button sizing so these stay within the machine */
+      .instruction-box #draw-button {
+        display: inline-block !important;
+        width: auto !important;
+        min-width: 150px;
+        max-width: 180px;
+        margin: 0.8rem auto 0.2rem !important;
+      }
+  
+      .control-buttons {
+        text-align: center;
+        margin-top: 1rem;
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+  
+      .control-buttons .jspsych-btn {
+        flex: 0 0 auto;
+        min-width: 240px;
+        max-width: 450px;
+        white-space: nowrap;
+        padding: 0.6rem 1.4rem;
+        margin: 0.5rem auto !important;
+      }
+
+  
+      button.jspsych-btn,
+      #draw-button {
+        background-color:#6f64ff;
+        border:none;
+        color:#fff;
+        padding:0.55rem 1.1rem;
+        border-radius:999px;
+        font-size:0.95rem;
+        transition:background 0.2s ease;
+      }
+      button.jspsych-btn:disabled,
+      #draw-button:disabled { background-color:#b7b7c5; }
+      button.jspsych-btn:hover:not(:disabled),
+      #draw-button:hover:not(:disabled) { background-color:#4d3dbe; }
+  
+      #feedback {
+        margin-top:0.9rem;
+        background:#fff;
+        border-radius:0.75rem;
+        padding:0.85rem;
+        border:1px solid #d1c4e9;
+      }
+    </style>
+  
+    <div class="instruction-box">
+      <h3>What is the probability that the last ball is red?</h3>
+      <p>You may draw balls from the gumball machine as often as you like. The balls are placed back into the machine. Click "submit prediction" to draw the last ball.</p>
+  
+      <div class="gumball-machine">
+        <div class="machine-frame">
+          <div id="globe" class="gumball-globe"></div>
+          <div class="globe-cap"></div>
+          <div class="gumball-base">
+            <div class="base-slot">
+              <div id="ball" class="ball"></div>
+            </div>
+            <div class="tray-lip"></div>
+          </div>
+        </div>
+        <button type="button" id="draw-button">Draw a ball</button>
+        <p id="draw-status" style="min-height:1.4em;margin-top:0.5rem;"></p>
+      </div>
+  
+      <p><i>Your Prediction</i> that the last ball is red:</p>
+      <input type="number" step="any" id="user-number" name="probability" min="0" max="100" required style="display:inline-block;width:80px;"/>%
+  
+      <input type="hidden" id="sample-result" name="sample_draw_result" value="">
+      <input type="hidden" id="final-result" name="final_draw_result" value="">
+      <input type="hidden" id="all-draws" name="all_draws" value="[]">
+  
+      <div id="feedback"></div>
+      <p id="next-reminder" style="font-weight:bold;"></p>
+  
+      <div class="control-buttons">
+        <button type="button" id="submit-draw-btn" class="jspsych-btn">Submit prediction & draw final ball</button>
+        <button type="button" id="next-button" class="jspsych-btn" style="display:none;">Next</button>
+      </div>
+    </div>
+  `;
+
+
+  const machineTemplateB = `
+    <style>
+      #jspsych-survey-html-form-next { display:none!important; }
+  
+      .instruction-box {
+        border: 2px solid #c5cae9;
+        background: #f7f9fc;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+      }
+  
+      .instruction-box h3 {
+        color: #1976d2;
+        margin-top: 0;
+      }
+  
+      .gumball-machine {
+        width: 220px;
+        margin: 0 auto 1.6rem auto;
+        text-align: center;
+      }
+  
+      .machine-frame {
+        width: 190px;
+        margin: 0 auto;
+        position: relative;
+      }
+  
+      /* Distinctive faceted globe */
+      .gumball-globe {
+        width: 168px;
+        height: 150px;
+        margin: 0 auto;
+        background: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(210,240,255,0.7));
+        border: 6px solid #6f8ba4;
+        border-radius: 30px 30px 40px 40px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: inset 0 0 20px rgba(0,0,0,0.2);
+      }
+  
+      .globe-panel {
+        position: absolute;
+        width: 60%;
+        height: 100%;
+        top: 0;
+        left: 20%;
+        background: rgba(255,255,255,0.35);
+        filter: blur(4px);
+        transform: skewX(-8deg);
+        pointer-events: none;
+      }
+  
+      .globe-ring {
+        width: 185px;
+        height: 16px;
+        background: #7f95a8;
+        border-radius: 999px;
+        margin: -8px auto 0 auto;
+        box-shadow: inset 0 2px 4px rgba(255,255,255,0.5);
+      }
+  
+      .gumball-base {
+        width: 150px;
+        height: 105px;
+        margin: 0.4rem auto 0 auto;
+        background: linear-gradient(180deg, #d9dde2 0%, #b7c2cb 70%, #8f9ba5 100%);
+        border-radius: 26px;
+        border: 4px solid #7b8893;
+        box-shadow: inset 0 0 12px rgba(0,0,0,0.25);
+        padding-top: 26px;
+        box-sizing: border-box;
+        position: relative;
+      }
+  
+      .base-slot {
+        width: 92px;
+        height: 56px;
+        margin: 0 auto;
+        background: #f5f7fa;
+        border-radius: 18px;
+        border: 2px solid #ccd4dd;
+        position: relative;
+        overflow: hidden;
+      }
+  
+      .tray-lip {
+        width: 120px;
+        height: 12px;
+        background: #95a4b0;
+        border-radius: 999px;
+        margin: 0.5rem auto 0 auto;
+        box-shadow: inset 0 1px 2px rgba(255,255,255,0.45);
+      }
+  
+      .ball {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        position: absolute;
+        left: calc(50% - 19px);
+        top: -45px;
+        opacity: 0;
+        transition: opacity 0.3s ease-in, top 0.4s ease-out;
+        box-shadow: inset -4px -4px 8px rgba(0,0,0,0.25);
+      }
+      .ball.drop-in { top: 5px; }
+  
+      .shake { animation: shake 0.35s ease-in-out infinite; }
+      @keyframes shake {
+        0% { transform: translate(0px, 0px); }
+        25% { transform: translate(-2px, 2px); }
+        50% { transform: translate(2px, -2px); }
+        75% { transform: translate(-2px, -1px); }
+        100% { transform: translate(0px, 0px); }
+      }
+  
+      .locked-input { background-color: #eceff1; }
+  
+      /* Override global button sizing so these stay within the machine */
+      .instruction-box #draw-button {
+        display: inline-block !important;
+        width: auto !important;
+        min-width: 150px;
+        max-width: 180px;
+        margin: 0.8rem auto 0.2rem !important;
+      }
+  
+      .control-buttons {
+        text-align: center;
+        margin-top: 1rem;
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+  
+      .control-buttons .jspsych-btn {
+        flex: 0 0 auto;
+        min-width: 240px;
+        max-width: 450px;
+        white-space: nowrap;
+        padding: 0.6rem 1.4rem;
+        margin: 0.5rem auto !important;
+      }
+
+  
+      button.jspsych-btn,
+      #draw-button {
+        background-color:#6f64ff;
+        border:none;
+        color:#fff;
+        padding:0.55rem 1.1rem;
+        border-radius:999px;
+        font-size:0.95rem;
+        transition:background 0.2s ease;
+      }
+      button.jspsych-btn:disabled,
+      #draw-button:disabled { background-color:#b7b7c5; }
+      button.jspsych-btn:hover:not(:disabled),
+      #draw-button:hover:not(:disabled) { background-color:#4d3dbe; }
+  
+      #feedback {
+        margin-top: 0.9rem;
+        background: #fff;
+        border-radius: 0.75rem;
+        padding: 0.85rem;
+        border: 1px solid #cfd8dc;
+      }
+    </style>
+  
+    <div class="instruction-box">
+      <h3>What is the probability that the last ball is green?</h3>
+      <p>You may draw balls from the gumball machine as often as you like. The balls are placed back into the machine. Click "submit prediction" to draw the last ball.</p>
+  
+      <div class="gumball-machine">
+        <div class="machine-frame">
+          <div id="globe" class="gumball-globe">
+            <div class="globe-panel"></div>
+          </div>
+          <div class="globe-ring"></div>
+          <div class="gumball-base">
+            <div class="base-slot">
+              <div id="ball" class="ball"></div>
+            </div>
+            <div class="tray-lip"></div>
+          </div>
+        </div>
+        <button type="button" id="draw-button">Draw a ball</button>
+        <p id="draw-status" style="min-height:1.4em;margin-top:0.5rem;"></p>
+      </div>
+  
+      <p><i>Your Prediction</i> that the last ball is green:</p>
+      <input type="number" step="any" id="user-number" name="probability" min="0" max="100" required style="display:inline-block;width:80px;"/>%
+      
+      
+      <input type="hidden" id="sample-result" name="sample_draw_result" value="">
+      <input type="hidden" id="final-result" name="final_draw_result" value="">
+      <input type="hidden" id="all-draws" name="all_draws" value="[]">
+  
+      <div id="feedback"></div>
+      <p id="next-reminder" style="font-weight:bold;"></p>
+  
+      <div class="control-buttons">
+        <button type="button" id="submit-draw-btn" class="jspsych-btn">Submit prediction & draw final ball</button>
+        <button type="button" id="next-button" class="jspsych-btn" style="display:none;">Next</button>
+      </div>
+    </div>
+  `;
+
+  const machineTemplateC = `
+    <style>
+      #jspsych-survey-html-form-next { display:none!important; }
+  
+      .instruction-box {
+        border: 2px solid #c5cae9;
+        background: #f7f9fc;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+      }
+  
+      .instruction-box h3 {
+        color: #1976d2;
+        margin-top: 0;
+      }
+  
+      .gumball-machine {
+        width: 210px;
+        margin: 0 auto 1.6rem auto;
+        text-align: center;
+      }
+  
+      .machine-frame {
+        position: relative;
+        width: 190px;
+        margin: 0 auto;
+      }
+  
+      .gumball-globe {
+        width: 170px;
+        height: 170px;
+        border-radius: 50%;
+        border: 5px solid #b0bec5;
+        margin: 0 auto;
+        background: radial-gradient(circle at 30% 30%, #ffffff 0%, #dfe6ec 60%, #b3c0c8 100%);
+        box-shadow: inset 0 0 18px rgba(0,0,0,0.18);
+        position: relative;
+        overflow: hidden;
+      }
+  
+      .globe-base {
+        width: 130px;
+        height: 30px;
+        background: #90a4ae;
+        margin: -12px auto 0 auto;
+        border-radius: 999px;
+        box-shadow: inset 0 3px 6px rgba(255,255,255,0.5);
+      }
+  
+      .gumball-base {
+        width: 150px;
+        height: 110px;
+        margin: 0.4rem auto 0 auto;
+        background: linear-gradient(180deg, #eceff1 0%, #cfd8dc 70%, #b0bec5 100%);
+        border-radius: 30px;
+        border: 4px solid #90a4ae;
+        box-shadow: inset 0 0 10px rgba(0,0,0,0.15);
+        padding-top: 26px;
+        box-sizing: border-box;
+        position: relative;
+      }
+  
+      .base-slot {
+        width: 96px;
+        height: 58px;
+        margin: 0 auto;
+        background: #f9fbfc;
+        border-radius: 20px;
+        border: 2px solid #c1cfd7;
+        position: relative;
+        overflow: hidden;
+      }
+  
+      .tray-lip {
+        width: 120px;
+        height: 12px;
+        background: #90a4ae;
+        border-radius: 999px;
+        margin: 0.5rem auto 0 auto;
+      }
+  
+      .ball {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        position: absolute;
+        left: calc(50% - 20px);
+        top: -45px;
+        opacity: 0;
+        transition: opacity 0.3s ease-in, top 0.4s ease-out;
+        box-shadow: inset -4px -4px 8px rgba(0,0,0,0.2);
+      }
+      .ball.drop-in { top: 6px; }
+  
+      .shake { animation: shake 0.35s ease-in-out infinite; }
+      @keyframes shake {
+        0% { transform: translate(0px, 0px); }
+        25% { transform: translate(-2px, 2px); }
+        50% { transform: translate(2px, -2px); }
+        75% { transform: translate(-2px, -1px); }
+        100% { transform: translate(0px, 0px); }
+      }
+  
+      .locked-input { background-color: #eceff1; }
+  
+   /* Override global button sizing so these stay within the machine */
+      .instruction-box #draw-button {
+        display: inline-block !important;
+        width: auto !important;
+        min-width: 150px;
+        max-width: 180px;
+        margin: 0.8rem auto 0.2rem !important;
+      }
+  
+      .control-buttons {
+        text-align: center;
+        margin-top: 1rem;
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+  
+      .control-buttons .jspsych-btn {
+        flex: 0 0 auto;
+        min-width: 240px;
+        max-width: 450px;
+        white-space: nowrap;
+        padding: 0.6rem 1.4rem;
+        margin: 0.5rem auto !important;
+      }
+
+  
+      button.jspsych-btn,
+      #draw-button {
+        background-color:#6f64ff;
+        border:none;
+        color:#fff;
+        padding:0.55rem 1.1rem;
+        border-radius:999px;
+        font-size:0.95rem;
+        transition:background 0.2s ease;
+      }
+      button.jspsych-btn:disabled,
+      #draw-button:disabled { background-color:#b7b7c5; }
+      button.jspsych-btn:hover:not(:disabled),
+      #draw-button:hover:not(:disabled) { background-color:#4d3dbe; }
+  
+      #feedback {
+        margin-top: 0.9rem;
+        background: #fff;
+        border-radius: 0.75rem;
+        padding: 0.85rem;
+        border: 1px solid #cfd8dc;
+      }
+      </style>
+  
+    <div class="instruction-box">
+      <h3>What is the probability that the last ball is purple?</h3>
+      <p>You may draw balls from the gumball machine as often as you like. The balls are placed back into the machine. Click "submit prediction" to draw the last ball.</p>
+  
+      <div class="gumball-machine">
+        <div class="machine-frame">
+          <div id="globe" class="gumball-globe"></div>
+          <div class="globe-base"></div>
+          <div class="gumball-base">
+            <div class="base-slot">
+              <div id="ball" class="ball"></div>
+            </div>
+            <div class="tray-lip"></div>
+          </div>
+        </div>
+        <button type="button" id="draw-button">Draw a ball</button>
+        <p id="draw-status" style="min-height:1.4em;margin-top:0.5rem;"></p>
+      </div>
+  
+      <p><i>Your Prediction</i> that the last ball is purple:</p>
+      <input type="number" step="any" id="user-number" name="probability" min="0" max="100" required style="display:inline-block;width:80px;"/>%
+      
+      
+      <input type="hidden" id="sample-result" name="sample_draw_result" value="">
+      <input type="hidden" id="final-result" name="final_draw_result" value="">
+      <input type="hidden" id="all-draws" name="all_draws" value="[]">
+  
+      <div id="feedback"></div>
+      <p id="next-reminder" style="font-weight:bold;"></p>
+  
+      <div class="control-buttons">
+        <button type="button" id="submit-draw-btn" class="jspsych-btn">Submit prediction & draw final ball</button>
+        <button type="button" id="next-button" class="jspsych-btn" style="display:none;">Next</button>
+      </div>
+    </div>
+  `;
+
+const machineTemplatePractice = `
+  <style>
+    #jspsych-survey-html-form-next { display:none!important; }
+
+    .instruction-box {
+      border: 2px solid #ffe0b2;
+      background: #fff8e1;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+    }
+
+    .instruction-box h3 {
+      color: #ef6c00;
+      margin-top: 0;
+    }
+
+    .gumball-machine {
+      width: 220px;
+      margin: 0 auto 1.6rem auto;
+      text-align: center;
+    }
+
+    .machine-frame {
+      width: 190px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    /* Tall rectangular "cabinet" instead of round globe */
+    .gumball-globe {
+      width: 150px;
+      height: 170px;
+      margin: 0 auto;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #fffde7 0%, #fff3e0 50%, #ffe0b2 100%);
+      border: 4px solid #ffb74d;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 14px rgba(0,0,0,0.18);
+    }
+
+    .globe-top-bar {
+      width: 120px;
+      height: 10px;
+      background: #ff9800;
+      border-radius: 999px;
+      margin: 0.2rem auto 0.4rem auto;
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.5);
+    }
+
+    .globe-knob {
+      width: 26px;
+      height: 26px;
+      background: radial-gradient(circle at 30% 30%, #fff, #ffcc80);
+      border-radius: 50%;
+      border: 2px solid #f57c00;
+      margin: 0.1rem auto 0.4rem auto;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+    }
+
+    .gumball-base {
+      width: 160px;
+      height: 105px;
+      margin: 0.4rem auto 0 auto;
+      background: linear-gradient(180deg, #fff3e0 0%, #ffb74d 55%, #f57c00 100%);
+      border-radius: 30px;
+      border: 4px solid #ef6c00;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+      padding-top: 28px;
+      box-sizing: border-box;
+      position: relative;
+    }
+
+    .base-slot {
+      width: 96px;
+      height: 58px;
+      margin: 0 auto;
+      background: #fff8e1;
+      border-radius: 18px;
+      border: 2px solid #ffcc80;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tray-lip {
+      width: 125px;
+      height: 12px;
+      background: #ef6c00;
+      border-radius: 999px;
+      margin: 0.5rem auto 0 auto;
+      box-shadow: inset 0 1px 3px rgba(255,255,255,0.5);
+    }
+
+    .ball {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      position: absolute;
+      left: calc(50% - 20px);
+      top: -45px;
+      opacity: 0;
+      transition: opacity 0.3s ease-in, top 0.4s ease-out;
+      box-shadow: inset -4px -4px 8px rgba(0,0,0,0.25);
+    }
+    .ball.drop-in { top: 6px; }
+
+    .shake { animation: shake 0.35s ease-in-out infinite; }
+    @keyframes shake {
+      0% { transform: translate(0px, 0px); }
+      25% { transform: translate(-2px, 2px); }
+      50% { transform: translate(2px, -2px); }
+      75% { transform: translate(-2px, -1px); }
+      100% { transform: translate(0px, 0px); }
+    }
+
+    .locked-input { background-color:#f4f4f6; }
+
+    /* Override global button sizing so these stay within the machine */
+    .instruction-box #draw-button {
+      display: inline-block !important;
+      width: auto !important;
+      min-width: 150px;
+      max-width: 180px;
+      margin: 0.8rem auto 0.2rem !important;
+    }
+
+    .control-buttons {
+      text-align: center;
+      margin-top: 1rem;
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .control-buttons .jspsych-btn {
+      flex: 0 0 auto;
+      min-width: 240px;
+      max-width: 450px;
+      white-space: nowrap;
+      padding: 0.6rem 1.4rem;
+      margin: 0.5rem auto !important;
+    }
+
+    button.jspsych-btn,
+    #draw-button {
+      background-color:#ef6c00;
+      border:none;
+      color:#fff;
+      padding:0.55rem 1.1rem;
+      border-radius:999px;
+      font-size:0.95rem;
+      transition:background 0.2s ease;
+    }
+    button.jspsych-btn:disabled,
+    #draw-button:disabled { background-color:#ffcc80; }
+    button.jspsych-btn:hover:not(:disabled),
+    #draw-button:hover:not(:disabled) { background-color:#e65100; }
+
+    #feedback {
+      margin-top:0.9rem;
+      background:#fff;
+      border-radius:0.75rem;
+      padding:0.85rem;
+      border:1px solid #ffe0b2;
+    }
+  </style>
+
+  <div class="instruction-box">
+    <h3>Practice: What is the probability that the last ball is orange?</h3>
+    <p><b>This machine is used only for practice. The machines in the main task will look different.</b></p>
+    <p>You may draw balls from the gumball machine as often as you like. The balls are placed back into the machine. Click "submit prediction" to draw the last ball.</p>
+
+    <div class="gumball-machine">
+      <div class="machine-frame">
+        <div class="globe-top-bar"></div>
+        <div class="globe-knob"></div>
+        <div id="globe" class="gumball-globe"></div>
+        <div class="gumball-base">
+          <div class="base-slot">
+            <div id="ball" class="ball"></div>
+          </div>
+          <div class="tray-lip"></div>
+        </div>
+      </div>
+      <button type="button" id="draw-button">Draw a ball</button>
+      <p id="draw-status" style="min-height:1.4em;margin-top:0.5rem;"></p>
+    </div>
+
+    <p><i>Your Prediction</i> that the last ball is orange:</p>
+    <input type="number" step="any" id="user-number" name="probability" min="0" max="100" required style="display:inline-block;width:80px;"/>%
+
+    <input type="hidden" id="sample-result" name="sample_draw_result" value="">
+    <input type="hidden" id="final-result" name="final_draw_result" value="">
+    <input type="hidden" id="all-draws" name="all_draws" value="[]">
+
+    <div id="feedback"></div>
+    <p id="next-reminder" style="font-weight:bold;"></p>
+
+    <div class="control-buttons">
+      <button type="button" id="submit-draw-btn" class="jspsych-btn">Submit prediction & draw final ball</button>
+      <button type="button" id="next-button" class="jspsych-btn" style="display:none;">Next</button>
+    </div>
+  </div>
+`;
+
+
+  //   Task definitions for the timeline
+  
+  
+  const tasks_Info = [
+    makeGumballTask({
+      id: 'task_1_Info',
+      p_match: 0.25,
+      treatment: 'Info',
+      htmlTemplate: machineTemplateA, 
+      color: {label: 'red',  hex: '#e74c3c'}
+    }),
+    makeGumballTask({
+      id: 'task_2_Info',
+      p_match: 0.5,
+      treatment: 'Info',
+      htmlTemplate: machineTemplateB, 
+      color: {label: 'green',  hex: '#008000'}
+    }),
+    makeGumballTask({
+      id: 'task_3_Info',
+      p_match: 0.75,
+      treatment: 'Info',
+      htmlTemplate: machineTemplateC,
+      color: {label: 'purple',  hex: '#800080'}
+    })
+  ];
+
+
+  const tasks_NoInfo = [
+    makeGumballTask({
+      id: 'task_1_NoInfo',
+      p_match: 0.25,
+      treatment: 'NoInfo',
+      htmlTemplate: machineTemplateA, 
+      color: {label: 'red',  hex: '#e74c3c'}
+    }),
+    makeGumballTask({
+      id: 'task_2_NoInfo',
+      p_match: 0.5,
+      treatment: 'NoInfo',
+      htmlTemplate: machineTemplateB, 
+      color: {label: 'green',  hex: '#008000'}
+    }),
+    makeGumballTask({
+      id: 'task_3_NoInfo',
+      p_match: 0.75,
+      treatment: 'NoInfo',
+      htmlTemplate: machineTemplateC,
+      color: {label: 'purple',  hex: '#800080'}
+    })
+  ];
+
+
+  const tasks_Introspection = [
+    makeGumballTask({
+      id: 'task_1_NoInfo',
+      p_match: 0.25,
+      treatment: 'Intrspctn',
+      htmlTemplate: machineTemplateA, 
+      color: {label: 'red',  hex: '#e74c3c'}
+    }),
+    makeGumballTask({
+      id: 'task_2_NoInfo',
+      p_match: 0.5,
+      treatment: 'Intrspctn',
+      htmlTemplate: machineTemplateB, 
+      color: {label: 'green',  hex: '#008000'}
+    }),
+    makeGumballTask({
+      id: 'task_3_NoInfo',
+      p_match: 0.75,
+      treatment: 'Intrspctn',
+      htmlTemplate: machineTemplateC,
+      color: {label: 'purple',  hex: '#800080'}
+    })
+  ];
+
+
+
+
+
+
+      // ---------------------------------- Incentives-only treatment --------------------------------- //
+
+  
+      // Instructions for incentives treatment
+    const instructions_1_incentives_only = {
+      type: jsPsychInstructions,
+      pages: [ 
+        `<div class="instruction-box">
+          <h3>Your bonus task</h3>
+          <p>Well done! You have been chosen to get the opportunity earn an additional £1 bonus.</p><p>You make two choices and one of them will be randomly chosen for payment.</p>
+          <p>Your bonus task is to choose a pair of lottery tickets, one <b style="color:#ee4444">red</b> lottery ticket and one <b style="color:#1877f2">blue</b> lottery ticket. Only one of these lottery tickets is truly valid (blue or red).</p>
+          <p>The next page explains details and presents you with your lottery options.</p>
+        </div>`
+      ],
+      show_clickable_nav: true
+    };
+  
+  
+      const task_1_incentives_only = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `<div class="task-box">
+                      <h3>Bonus task 1</h3>
+                      <p> There is a <b style="color:#ee4444">30%</b> chance that the <b style="color:#ee4444">red</b> lottery ticket is valid and a <b style="color:#1877f2">70%</b> chance that the <b style="color:#1877f2">blue</b> lottery ticket is valid.</p><p> Each of the different lottery tickets gives you a <i>chance</i> of winning £1.</p><p> For example, if you choose the third pair from the top of the list below:</p><ul><li>If the red ticket is the winner, you have a 36% chance to win £1.</li><li>If the blue ticket is the winner, you have a 96% chance to win £1.</li></ul><p>You can choose a pair of lottery tickets below:</p>
+                  </div>`,
+        choices: [
+          '<span style="color:#ee4444">0%</span> | <span style="color:#1877f2">100%</span> ',
+          '<span style="color:#ee4444">19%</span> | <span style="color:#1877f2">99%</span> ',
+          '<span style="color:#ee4444">36%</span> | <span style="color:#1877f2">96%</span> ',
+          '<span style="color:#ee4444">51%</span> | <span style="color:#1877f2">91%</span> ',
+          '<span style="color:#ee4444">64%</span> | <span style="color:#1877f2">84%</span> ',
+          '<span style="color:#ee4444">75%</span> | <span style="color:#1877f2">75%</span> ',
+          '<span style="color:#ee4444">84%</span> | <span style="color:#1877f2">64%</span> ',
+          '<span style="color:#ee4444">91%</span> | <span style="color:#1877f2">51%</span> ',
+          '<span style="color:#ee4444">96%</span> | <span style="color:#1877f2">36%</span> ',
+          '<span style="color:#ee4444">99%</span> | <span style="color:#1877f2">19%</span> ',
+          '<span style="color:#ee4444">100%</span> | <span style="color:#1877f2">0%</span> ',
+                 ],
+         // Use button_html as an array for per-button colors (jsPsych v7+ feature):
+        button_html: (choice) => `<button class="jspsych-btn">${choice}</button>`,
+        on_load: function() {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = true);//Disable all buttons until 2 seconds have passed to avoid accidental clicks
+          setTimeout(() => {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = false);
+          }, 2000); 
+        }
+};
+
+
+      // Instructions for incentives treatment
+    const instructions_2_incentives_only = {
+      type: jsPsychInstructions,
+      pages: [
+        `<div class="instruction-box">
+          <p>Great, you made your choice!</p>
+          <p>Your last task is the same as the previous one. However, the odds have shifted. There’s only a <b style="color:#ee4444">20%</b> chance the <b style="color:#ee4444">red</b> ticket counts, and an <b style="color:#1877f2">80%</b> chance the <b style="color:#1877f2">blue</b> one does.</p>
+        </div>`,
+      ],
+      show_clickable_nav: true
+    };
+
+
+      const task_2_incentives_only = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `<div class="task-box">
+                      <h3>Bonus task 2</h3>
+                      <p>There is a <b style="color:#ee4444">20%</b> chance that the <b style="color:#ee4444">red</b> lottery ticket is valid and an <b style="color:#1877f2">80%</b> chance that the <b style="color:#1877f2">blue</b> lottery ticket is valid.</p>
+                      <p>Remember: Each of the different lottery tickets gives you a <i>chance</i> of winning £1.</p>
+                      <p> For example, the fourth pair (from the top) in the list below gives you a 51% chance of winning the £1 if the <b style="color:#ee4444">red</b> lottery ticket is the valid one, and a 91% chance of winning if the <b style="color:#1877f2">blue</b> lottery ticket is the valid one. </p>
+                      <p>You can choose a pair of lottery tickets below:</p>
+                  </div>`,
+        choices: [
+          '<span style="color:#ee4444">0%</span> | <span style="color:#1877f2">100%</span> ',
+          '<span style="color:#ee4444">19%</span> | <span style="color:#1877f2">99%</span> ',
+          '<span style="color:#ee4444">36%</span> | <span style="color:#1877f2">96%</span> ',
+          '<span style="color:#ee4444">51%</span> | <span style="color:#1877f2">91%</span> ',
+          '<span style="color:#ee4444">64%</span> | <span style="color:#1877f2">84%</span> ',
+          '<span style="color:#ee4444">75%</span> | <span style="color:#1877f2">75%</span> ',
+          '<span style="color:#ee4444">84%</span> | <span style="color:#1877f2">64%</span> ',
+          '<span style="color:#ee4444">91%</span> | <span style="color:#1877f2">51%</span> ',
+          '<span style="color:#ee4444">96%</span> | <span style="color:#1877f2">36%</span> ',
+          '<span style="color:#ee4444">99%</span> | <span style="color:#1877f2">19%</span> ',
+          '<span style="color:#ee4444">100%</span> | <span style="color:#1877f2">0%</span> ',
+                 ],
+         // Use button_html as an array for per-button colors (jsPsych v7+ feature):
+        button_html: (choice) => `<button class="jspsych-btn">${choice}</button>`,
+        on_load: function() {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = true);//Disable all buttons until 2 seconds have passed to avoid accidental clicks
+          setTimeout(() => {
+          document.querySelectorAll('.jspsych-btn').forEach(btn => btn.disabled = false);
+          }, 2000); 
+        },
+      };
+
+
+
+
+    // --------------------------------- Post-Survey: Collect additional information and save data -------------------------------------------------- //
+  
+  
+  // Collect unique identifier (such as ticket ending) +  Collect comments 
+    const exit_survey = {
+      type: jsPsychSurveyText,
+      questions: [
+        {prompt: 'Please leave comments, if you have any:', required: false, rows: 5, name: 'comments'}
+        ],
+      button_label: 'Submit Survey',
+      on_finish: function(data) {
+        // store comments inside jsPsych data 
+        jsPsych.data.addProperties({
+          exit_comments: data.response.comments || ''
+        });
+    
+        }
+    };
+
+
+        const SaveAndFinish = {
+          type: jsPsychInstructions,
+          pages: [`
+            <div class="instruction-box">
+              <h2 style="margin-top:0;">Saving your responses…</h2>
+              <p>Please do not close this tab.</p>
+            </div>
+          `],
+          show_clickable_nav: false,
+          on_load: function () {
+            const payload = jsPsych.data.get().json();
+        
+            jatos.submitResultData(
+              payload,
+              () => {
+                const url = 'https://www.niklaslehmann.com/elementor-1266/'; // Prolific Completion URL (General) TO BE CHANGED!
+                if (url) {
+                  jatos.endStudyAndRedirect(url);
+                } else {
+                  // No Prolific URL yet: still end cleanly in JATOS
+                  jatos.endStudy();
+                }
+              },
+              (err) => {
+                console.error(err);
+                // Fallback UI if saving fails:
+                document.querySelector('#jspsych-content').innerHTML = `
+                  <div class="instruction-box">
+                    <h2 style="margin-top:0; color:#b71c1c;">Saving failed</h2>
+                    <p>Please check your connection and click retry.</p>
+                    <button id="retry" class="jspsych-btn">Retry saving</button>
+                  </div>
+                `;
+                document.getElementById('retry').onclick = () => jsPsych.getCurrentTrial().on_load();
+              }
+            );
+          }
+        };
+        
+        
+        
+        
+              
+    //----------------------------------- Build timelines with randomized task order --------------------------------//
+    
+     function buildTimeline({ treatment, incentivesOnly }) {
+        // --- Select treatment-specific screens and task set ---
+        let prolificIntro, studyOverview, paymentScreen, mainTasks;
+      
+        if (treatment === 'Info') {
+          prolificIntro = Prolific_redirect_Basic_info_NoInfo;
+          studyOverview = Study_overview_info_NoInfo;
+          paymentScreen = Payment_Info;
+          mainTasks = tasks_Info;
+        } else if (treatment === 'NoInfo') {
+          prolificIntro = Prolific_redirect_Basic_info_NoInfo;
+          studyOverview = Study_overview_info_NoInfo;
+          paymentScreen = Payment_NoInfo;
+          mainTasks = tasks_NoInfo;
+        } else if (treatment === 'Intrspctn') {
+          prolificIntro = Prolific_redirect_Basic_intrspctn;
+          studyOverview = Study_overview_Intrspctn;
+          paymentScreen = null;               // or a dedicated Payment_Intrspctn
+          mainTasks = tasks_Introspection;    
+        } else {
+          throw new Error(`Unknown treatment: ${treatment}`);
+        }
+      
+        // --- Make practice match treatment (optional but usually best) ---
+        const practiceTask = makeGumballTask({
+          id: 'practice',
+          p_match: 0.7,
+          treatment: treatment,               // so Info ppl can get Info feedback in practice
+          htmlTemplate: machineTemplatePractice,
+          color: { label: 'orange', hex: '#ffaf00' }
+        });
+      
+        // --- Aux trials are included purely based on the randomized boolean ---
+        const auxTrials = incentivesOnly ? [
+          instructions_1_incentives_only,
+          task_1_incentives_only,
+          instructions_2_incentives_only,
+          task_2_incentives_only
+        ] : [];
+      
+        // --- Main experiment node (only runs if still eligible & passed checks) ---
+        const mainExperimentNode = {
+          timeline: [
+            ...jsPsych.randomization.shuffle(mainTasks),
+            ...auxTrials,
+            exit_survey,
+            SaveAndFinish
+          ],
+          conditional_function: () =>
+            workerState.eligible === true && workerState.passedCompCheck === true
+        };
+      
+        // --- Assemble overall timeline ---
+        const timeline = [
+          prolificIntro,
+          studyOverview,
+          ...(paymentScreen ? [paymentScreen] : []),
+          Ethics_all,
+          Consent_all,
+          Node_Nonconsent,
+          Task_overview_all,
+          practiceTask,
+          Comprehension_check_1,
+          Comprehension_check_2,
+          Comprehension_check_3,
+          Node_FailedCompCheck,
+          mainExperimentNode
+        ];
+      
+        return timeline;
+      }
+      
+
+  
+
+
+
+    // --------------------------------- Run instructions -------------------------------------------------- //
+     
+     
+    // Actually assign a group/Treatment
+    jatos.onLoad(() => {
+    
+      const participantID = jatos.workerId; //get worker ID
+    
+    // get treatment
+      const treatment = assignGroupDeterministically(jatos.workerId);
+      
+      //get incentives_only offer
+        const incentivesOnly = Math.random() < 0.25;
+
+      
+      workerState.treatment = treatment; // save treatment to worker state
+      
+      workerState.incentives_only = incentivesOnly //Determine the share of workers who are offered the auxiliary task and save to worker state
+      
+      jsPsych.data.addProperties({
+        participantID: participantID,
+        treatment: treatment,
+        incentives_only: incentivesOnly
+      }); // store with trials
+    
+
+      
+     
+      // build timeline and run it too!
+      jsPsych.run(buildTimeline({ treatment, incentivesOnly }));
+      
+    });
+     
+     
+     
+     
+     
+
+    
+    
+  </script>
+</body>
+</html>
